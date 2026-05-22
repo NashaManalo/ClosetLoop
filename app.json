@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Closet Loop",
+    "slug": "ClosetLoop",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/closetloopIcon.png",
+    "scheme": "closetloop",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "We use your location to show nearby items (within 5–20 km)."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/closetloop.logo.png",
+        "backgroundColor": "#f8d8dd"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.ClosetLoop"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/closetloop.logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/closetloop.logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#f8d8dd",
+          "dark": {
+            "backgroundColor": "#2c2c2c"
+          },
+          "duration": 2000,
+          "showName": true,
+          "nameStyle": {
+            "color": "#3b7a57",
+            "fontSize": 28,
+            "fontWeight": "600"
+          }
+        }
+      ],
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "855a2ced-28c7-431a-b147-4ee1b4176252"
+      }
+    }
+  }
+}

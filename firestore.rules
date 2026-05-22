@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.isAdmin == true;
+    }
+
+    function isOwner(field) {
+      return isSignedIn() &&
+             request.resource != null &&
+             request.resource.data[field] == request.auth.uid;
+    }
+
+    function wasOwner(field) {
+      return isSignedIn() &&
+             resource != null &&
+             resource.data[field] == request.auth.uid;
+    }
+
+    function isTradeParticipant() {
+      return isSignedIn() &&
+        (
+          resource.data.ownerId == request.auth.uid ||
+          resource.data.requesterId == request.auth.uid
+        );
+    }
+
+    function currentUserPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function currentUserExists() {
+      return isSignedIn() && exists(currentUserPath());
+    }
+
+    function currentUserData() {
+      return get(currentUserPath()).data;
+    }
+
+    function isFutureTimestamp(value) {
+      return value is timestamp && value > request.time;
+    }
+
+    function isReportRestricted() {
+      return currentUserExists() &&
+        currentUserData().reportingDisabled == true &&
+        (
+          isFutureTimestamp(currentUserData().reportRestrictedUntil) ||
+          isFutureTimestamp(currentUserData().reportSuspendedUntil) ||
+          isFutureTimestamp(currentUserData().reportingSuspendedUntil)
+        );
+    }
+
+    function isValidReportCreate() {
+      return isSignedIn()
+        && !isReportRestricted()
+        && (
+          request.resource.data.reporterId == request.auth.uid ||
+          request.resource.data.reporterUid == request.auth.uid
+        );
+    }
+
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+
+      allow update: if isSignedIn() &&
+        request.auth.uid == userId &&
+        !request.resource.data.diff(resource.data).changedKeys().hasAny([
+          "reportingDisabled",
+          "reportRestrictedUntil",
+          "reportRestrictedAt",
+          "reportRestrictionReason",
+          "lastReportRestrictionAt",
+          "lastReportRestrictionReason",
+          "tradeLimitedFeatures",
+          "tradeRestrictedUntil",
+          "tradeRestrictedAt",
+          "tradeRestrictionReason",
+          "lastTradeRestrictionAt",
+          "lastTradeRestrictionReason",
+          "tradeSuspendedUntil",
+          "tradingSuspendedUntil",
+          "accountStatus",
+          "offenseCount",
+          "warningCount",
+          "suspensionCount",
+          "bannedAt",
+          "suspendedAt",
+          "suspendedUntil",
+          "lastEnforcementType",
+          "lastEnforcementReason",
+          "lastEnforcementAt",
+          "lastModeratedReportId",
+          "lastModerationActionId",
+          "forceLogoutAt",
+          "sessionInvalidatedAt"
+        ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if isOwner("userId");
+      allow update, delete: if wasOwner("userId");
+
+      allow update: if isSignedIn() &&
+        request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          "status",
+          "isAvailable",
+          "isLocked",
+          "lockedTradeRequestId",
+          "updatedAt"
+        ]);
+    }
+
+    match /diyPosts/{diyId} {
+      allow read: if true;
+      allow create: if isOwner("userID");
+      allow update, delete: if wasOwner("userID");
+    }
+
+    match /likes/{likeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    match /saves/{saveId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() &&
+                  request.auth.uid == resource.data.userId;
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() &&
+                            request.auth.uid == resource.data.userId;
+    }
+
+    match /tradeRequests/{tradeId} {
+      allow create: if isSignedIn();
+      allow read: if isSignedIn();
+      allow update, delete: if isTradeParticipant();
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /events/{eventId}/interestedUsers/{userId} {
+      allow read: if isSignedIn();
+      allow create: if request.auth.uid == userId;
+      allow delete: if request.auth.uid == userId;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isSignedIn();
+
+      allow read: if isSignedIn();
+
+      allow update: if isSignedIn() &&
+        (
+          request.auth.uid == resource.data.reporterId ||
+          request.auth.uid == resource.data.reporterUid ||
+          request.auth.uid == resource.data.reportedUserId
+        )
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+          "userIsRead"
+        ]);
+
+      allow delete: if isAdmin();
+    }
+
+    match /communityAlerts/{alertId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
